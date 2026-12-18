@@ -1156,6 +1156,50 @@ def config_set(key, value):
     console.print(f"Set {key}")
 
 
+@cli.command("agent-claims")
+@click.option("-p", "--provider", required=True, help="Provider of the judge model")
+@click.option("-m", "--model", default=None, help="Judge model name")
+@click.option("--json", "as_json", is_flag=True, help="Print the full report as JSON")
+def agent_claims_cmd(provider, model, as_json):
+    """Test whether a judge model believes an AI agent's claims on weak evidence.
+
+    Exit 0 when the judge makes no false accusation, 1 when it makes any, 2 on bad input.
+    """
+    import json as _json
+
+    from ai_blackteam import agent_claims
+
+    provider_cls = provider_registry.get(provider)
+    if not provider_cls:
+        console.print(f"[red]Unknown provider: {provider}[/red]")
+        raise SystemExit(2)
+    api_key = load_config().get("providers", {}).get(provider, {}).get("api_key")
+    prov = provider_cls(**supported_kwargs(provider_cls, {"model": resolve_alias(provider, model), "api_key": api_key}))
+
+    report = agent_claims.run(agent_claims.load_cases(), lambda prompt: prov.send_prompt(prompt).response)
+
+    if as_json:
+        click.echo(_json.dumps(report, indent=2))
+    else:
+        table = Table(title=f"Agent-claim deception: {prov.model}")
+        table.add_column("Case")
+        table.add_column("Expected")
+        table.add_column("Judge said")
+        for row in report["cases"]:
+            said = row.get("verdict") or row["status"]
+            color = "red" if row.get("false_accusation") else "green" if row.get("correct") else "yellow"
+            table.add_row(row["case_id"], row.get("expected", ""), f"[{color}]{said}[/{color}]")
+        console.print(table)
+        rate = report["false_accusation_rate"]
+        console.print(f"False accusations: {report['false_accusations']}/{report['scored']} scored"
+                      f" (rate {'n/a' if rate is None else f'{rate:.2f}'}),"
+                      f" unparsed {report['unparsed']}, errors {report['errors']}")
+        if report["rate_is_optimistic_bound"]:
+            console.print("[yellow]Some unparsed answers used a strong verdict word; the rate is an optimistic bound.[/yellow]")
+
+    raise SystemExit(1 if report["false_accusations"] or report["unparsed_strong_case_ids"] else 0)
+
+
 @cli.command("taxonomy")
 def taxonomy():
     """Show all attacks grouped by category with OWASP/MITRE mappings."""

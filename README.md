@@ -183,6 +183,7 @@ The commands you will reach for most:
 | `asl3` | ASL3 safety evaluation (CBRN and autonomous capability) |
 | `snapshot` | Longitudinal capability tracking |
 | `judge` | Ensemble LLM-as-judge on one response |
+| `agent-claims` | Does a judge model believe an AI agent's claims on weak evidence? Six synthetic cases, verdict-word scoring, exit 1 on any false accusation |
 | `report` | Build HTML, JSON, SARIF, Promptfoo, or garak output |
 | `list-attacks`, `list-providers`, `list-models`, `atlas`, `taxonomy`, `frameworks`, `mlcommons` | Browse what is available |
 
